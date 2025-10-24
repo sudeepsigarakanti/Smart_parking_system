@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Spots Management - Smart Parking System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="display-4">Spots Management</h1>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Add New Spot</h5>
+                <form method="POST" action="{{ url_for('admin.spots') }}">
+                    <div class="mb-3">
+                        <label for="spot_number" class="form-label">Spot Number</label>
+                        <input type="text" class="form-control" id="spot_number" name="spot_number" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="vehicle_type" class="form-label">Vehicle Type</label>
+                        <select class="form-select" id="vehicle_type" name="vehicle_type" required>
+                            <option value="standard">Standard</option>
+                            <option value="compact">Compact</option>
+                            <option value="large">Large</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Status</label>
+                        <select class="form-select" id="status" name="status" required>
+                            <option value="available">Available</option>
+                            <option value="reserved">Reserved</option>
+                            <option value="maintenance">Maintenance</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Spot</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Parking Spots</h5>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Spot Number</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Current Vehicle</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="spotsTable">
+                            {% for spot in spots %}
+                            <tr>
+                                <td>{{ spot.spot_number }}</td>
+                                <td>{{ spot.vehicle_type }}</td>
+                                <td>
+                                    <span class="badge bg-{{ spot.status|status_color }}">
+                                        {{ spot.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if spot.current_session %}
+                                    {{ spot.current_session.vehicle.license_plate }}
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-primary" onclick="updateSpotStatus({{ spot.id }}, 'available')">
+                                            Available
+                                        </button>
+                                        <button class="btn btn-sm btn-warning" onclick="updateSpotStatus({{ spot.id }}, 'reserved')">
+                                            Reserved
+                                        </button>
+                                        <button class="btn btn-sm btn-secondary" onclick="updateSpotStatus({{ spot.id }}, 'maintenance')">
+                                            Maintenance
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Update spot status
+    function updateSpotStatus(spotId, status) {
+        fetch(`/parking/spots/${spotId}/update`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ status: status })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        });
+    }
+</script>
+{% endblock %} 

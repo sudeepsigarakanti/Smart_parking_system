@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Parking Map - Smart Parking System{% endblock %}
+
+{% block extra_css %}
+<style>
+    .parking-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+        margin: 20px 0;
+    }
+    
+    .parking-spot {
+        aspect-ratio: 1;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        transition: transform 0.2s;
+    }
+    
+    .parking-spot:hover {
+        transform: scale(1.05);
+    }
+    
+    .spot-available {
+        background-color: #28a745;
+    }
+    
+    .spot-occupied {
+        background-color: #dc3545;
+    }
+    
+    .spot-reserved {
+        background-color: #ffc107;
+    }
+    
+    .spot-maintenance {
+        background-color: #6c757d;
+    }
+    
+    .spot-info {
+        text-align: center;
+    }
+    
+    .spot-number {
+        font-size: 1.2em;
+        margin-bottom: 5px;
+    }
+    
+    .spot-status {
+        font-size: 0.8em;
+        text-transform: uppercase;
+    }
+
+    .spot-type {
+        font-size: 0.7em;
+        opacity: 0.8;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="display-4 text-center mb-4">Parking Map</h1>
+        <div class="text-center mb-4">
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-success" onclick="filterSpots('available')">Available</button>
+                <button type="button" class="btn btn-danger" onclick="filterSpots('occupied')">Occupied</button>
+                <button type="button" class="btn btn-warning" onclick="filterSpots('reserved')">Reserved</button>
+                <button type="button" class="btn btn-secondary" onclick="filterSpots('maintenance')">Maintenance</button>
+                <button type="button" class="btn btn-primary" onclick="filterSpots('all')">All</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="parking-grid" id="parking-grid">
+            {% for spot in spots %}
+            <div class="parking-spot spot-{{ spot.status }}" data-status="{{ spot.status }}" onclick="showSpotDetails({{ spot.id }})">
+                <div class="spot-info">
+                    <div class="spot-number">{{ spot.spot_number }}</div>
+                    <div class="spot-type">{{ spot.vehicle_type }}</div>
+                    <div class="spot-status">{{ spot.status }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Spot Details Modal -->
+<div class="modal fade" id="spotModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Spot Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="spot-details"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function filterSpots(status) {
+        const spots = document.querySelectorAll('.parking-spot');
+        spots.forEach(spot => {
+            if (status === 'all' || spot.dataset.status === status) {
+                spot.style.display = 'flex';
+            } else {
+                spot.style.display = 'none';
+            }
+        });
+    }
+
+    function showSpotDetails(spotId) {
+        fetch('/parking-status')
+            .then(response => response.json())
+            .then(data => {
+                const spot = data.spots.find(s => s.id === spotId);
+                if (spot) {
+                    const modal = new bootstrap.Modal(document.getElementById('spotModal'));
+                    const detailsDiv = document.getElementById('spot-details');
+                    
+                    detailsDiv.innerHTML = `
+                        <p><strong>Spot Number:</strong> ${spot.number}</p>
+                        <p><strong>Type:</strong> ${spot.type}</p>
+                        <p><strong>Status:</strong> ${spot.status}</p>
+                    `;
+                    
+                    modal.show();
+                }
+            });
+    }
+
+    // Update status every 30 seconds
+    setInterval(() => {
+        fetch('/parking-status')
+            .then(response => response.json())
+            .then(data => {
+                const grid = document.getElementById('parking-grid');
+                grid.innerHTML = '';
+                
+                data.spots.forEach(spot => {
+                    const spotElement = document.createElement('div');
+                    spotElement.className = `parking-spot spot-${spot.status}`;
+                    spotElement.dataset.status = spot.status;
+                    spotElement.onclick = () => showSpotDetails(spot.id);
+                    spotElement.innerHTML = `
+                        <div class="spot-info">
+                            <div class="spot-number">${spot.number}</div>
+                            <div class="spot-type">${spot.type}</div>
+                            <div class="spot-status">${spot.status}</div>
+                        </div>
+                    `;
+                    grid.appendChild(spotElement);
+                });
+            });
+    }, 30000);
+</script>
+{% endblock %} 

@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - Smart Parking System{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/chart.js@3.7.0/dist/chart.min.css" rel="stylesheet">
+<style>
+    .stat-card {
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        color: white;
+    }
+    
+    .stat-card h3 {
+        margin: 0;
+        font-size: 2em;
+    }
+    
+    .stat-card p {
+        margin: 5px 0 0;
+        opacity: 0.8;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="display-4">Parking Analytics</h1>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stat-card bg-primary">
+            <h3>{{ total_spots }}</h3>
+            <p>Total Spots</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card bg-success">
+            <h3>{{ available_spots }}</h3>
+            <p>Available Spots</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card bg-danger">
+            <h3>{{ occupied_spots }}</h3>
+            <p>Occupied Spots</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card bg-warning">
+            <h3>{{ active_sessions }}</h3>
+            <p>Active Sessions</p>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Occupancy Over Time</h5>
+                <canvas id="occupancyChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Vehicle Type Distribution</h5>
+                <canvas id="vehicleTypeChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Peak Hours</h5>
+                <canvas id="peakHoursChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Average Parking Duration</h5>
+                <canvas id="durationChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Recent Parking Sessions</h5>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>License Plate</th>
+                                <th>Spot</th>
+                                <th>Entry Time</th>
+                                <th>Exit Time</th>
+                                <th>Duration</th>
+                                <th>Cost</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for session in recent_sessions %}
+                            <tr>
+                                <td>{{ session.vehicle.license_plate }}</td>
+                                <td>{{ session.spot.spot_number }}</td>
+                                <td>{{ session.entry_time.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td>
+                                    {% if session.exit_time %}
+                                    {{ session.exit_time.strftime('%Y-%m-%d %H:%M:%S') }}
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if session.exit_time %}
+                                    {{ (session.exit_time - session.entry_time).total_seconds() // 3600 }}h
+                                    {{ ((session.exit_time - session.entry_time).total_seconds() % 3600) // 60 }}m
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if session.total_cost %}
+                                    ${{ "%.2f"|format(session.total_cost) }}
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Initialize charts
+    const occupancyCtx = document.getElementById('occupancyChart').getContext('2d');
+    const vehicleTypeCtx = document.getElementById('vehicleTypeChart').getContext('2d');
+    const peakHoursCtx = document.getElementById('peakHoursChart').getContext('2d');
+    const durationCtx = document.getElementById('durationChart').getContext('2d');
+    
+    // Occupancy chart
+    new Chart(occupancyCtx, {
+        type: 'line',
+        data: {
+            labels: ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00'],
+            datasets: [{
+                label: 'Occupancy Rate',
+                data: [30, 25, 20, 45, 60, 75, 80, 65],
+                borderColor: 'rgb(75, 192, 192)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+    
+    // Vehicle type chart
+    new Chart(vehicleTypeCtx, {
+        type: 'pie',
+        data: {
+            labels: ['Standard', 'Compact', 'Large'],
+            datasets: [{
+                data: [60, 25, 15],
+                backgroundColor: [
+                    'rgb(54, 162, 235)',
+                    'rgb(255, 99, 132)',
+                    'rgb(255, 205, 86)'
+                ]
+            }]
+        },
+        options: {
+            responsive: true
+        }
+    });
+    
+    // Peak hours chart
+    new Chart(peakHoursCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            datasets: [{
+                label: 'Peak Hours',
+                data: [65, 70, 75, 80, 85, 60, 45],
+                backgroundColor: 'rgb(153, 102, 255)'
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            }
+        }
+    });
+    
+    // Duration chart
+    new Chart(durationCtx, {
+        type: 'bar',
+        data: {
+            labels: ['< 1h', '1-2h', '2-4h', '4-8h', '> 8h'],
+            datasets: [{
+                label: 'Average Duration',
+                data: [20, 30, 25, 15, 10],
+                backgroundColor: 'rgb(255, 159, 64)'
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+</script>
+{% endblock %} 

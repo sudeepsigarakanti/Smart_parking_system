@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Smart Parking System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h1 class="display-4 text-center mb-4">Welcome to Smart Parking</h1>
+        <p class="lead text-center">Real-time parking management system</p>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary mb-3">
+            <div class="card-body text-center">
+                <h5 class="card-title">Total Spots</h5>
+                <h2 class="card-text" id="total-spots">-</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-body text-center">
+                <h5 class="card-title">Available</h5>
+                <h2 class="card-text" id="available-spots">-</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-danger mb-3">
+            <div class="card-body text-center">
+                <h5 class="card-title">Occupied</h5>
+                <h2 class="card-text" id="occupied-spots">-</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-body text-center">
+                <h5 class="card-title">Reserved</h5>
+                <h2 class="card-text" id="reserved-spots">-</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">Quick Actions</h5>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('main.parking_map') }}" class="btn btn-primary">
+                        <i class="fas fa-map-marker-alt"></i> View Parking Map
+                    </a>
+                    {% if current_user.is_authenticated and current_user.is_admin %}
+                    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-success">
+                        <i class="fas fa-tachometer-alt"></i> Admin Dashboard
+                    </a>
+                    <a href="{{ url_for('admin.vehicles') }}" class="btn btn-info">
+                        <i class="fas fa-car"></i> Manage Vehicles
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">Scan QR Code</h5>
+                <button id="startScanner" class="btn btn-primary mb-3">Start Scanner</button>
+                <div id="qr-reader" style="display: none;"></div>
+                <div id="qr-result" class="alert d-none mt-3"></div>
+                <div id="scan-details" class="mt-3" style="display: none;">
+                    <h6>Transaction Details</h6>
+                    <div id="details-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+    // Update parking status
+    function updateParkingStatus() {
+        fetch('/parking-status')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('total-spots').textContent = data.total;
+                document.getElementById('available-spots').textContent = data.available;
+                document.getElementById('occupied-spots').textContent = data.occupied;
+                document.getElementById('reserved-spots').textContent = data.reserved;
+            });
+    }
+
+    let html5QrcodeScanner = null;
+
+    // Initialize QR code scanner
+    function onScanSuccess(decodedText, decodedResult) {
+        const resultDiv = document.getElementById('qr-result');
+        const detailsDiv = document.getElementById('scan-details');
+        const detailsContent = document.getElementById('details-content');
+        
+        resultDiv.classList.remove('d-none', 'alert-success', 'alert-danger');
+        detailsDiv.style.display = 'none';
+        
+        fetch('/parking/scan', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ qr_data: decodedText })
+        })
+        .then(response => response.json())
+        .then(data => {
+            resultDiv.textContent = data.message;
+            resultDiv.classList.add('alert-success');
+            
+            // Show transaction details
+            if (data.details) {
+                detailsDiv.style.display = 'block';
+                let detailsHtml = '<div class="table-responsive"><table class="table table-sm">';
+                for (const [key, value] of Object.entries(data.details)) {
+                    detailsHtml += `<tr><th>${key.replace('_', ' ').toUpperCase()}</th><td>${value}</td></tr>`;
+                }
+                detailsHtml += '</table></div>';
+                detailsContent.innerHTML = detailsHtml;
+            }
+            
+            updateParkingStatus();
+        })
+        .catch(error => {
+            resultDiv.textContent = 'Error scanning QR code';
+            resultDiv.classList.add('alert-danger');
+            detailsDiv.style.display = 'none';
+        });
+    }
+
+    function onScanFailure(error) {
+        console.warn(`QR code scanning failed: ${error}`);
+    }
+
+    // Start scanner when button is clicked
+    document.getElementById('startScanner').addEventListener('click', function() {
+        const qrReader = document.getElementById('qr-reader');
+        qrReader.style.display = 'block';
+        this.style.display = 'none';
+        
+        if (!html5QrcodeScanner) {
+            html5QrcodeScanner = new Html5QrcodeScanner(
+                "qr-reader",
+                { fps: 10, qrbox: {width: 250, height: 250} },
+                false
+            );
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+        }
+    });
+
+    // Update status every 30 seconds
+    updateParkingStatus();
+    setInterval(updateParkingStatus, 30000);
+</script>
+{% endblock %} 
